@@ -250,6 +250,17 @@ export function ToolNexusView({
                   </>
                 )}
               </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  const summary = `BGMI (${deviceTier}, Gyro ${gyroOn ? "ON" : "OFF"}): TPP ${sensitivity.tppNoScope}% | Red Dot ${sensitivity.redDot}% | 3x ${sensitivity.scope3x}% | 6x ${sensitivity.scope6x}%${gyroOn ? ` | Gyro Red Dot ${sensitivity.gyroRedDot}%, 3x ${sensitivity.gyro3x}%, 6x ${sensitivity.gyro6x}%` : ""}`;
+                  await navigator.clipboard.writeText(summary).catch(() => {});
+                  onLogActivity("Copied BGMI Preset", `${deviceTier} preset`);
+                }}
+                className="w-full rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 py-2 font-bold text-white"
+              >
+                Copy Sensitivity Preset
+              </button>
             </div>
           )}
 

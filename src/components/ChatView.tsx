@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import {
+  BookmarkPlus,
   Check,
   Copy,
   Mic,
@@ -23,10 +24,18 @@ interface ChatViewProps {
   onToggleMic: () => void;
   onClearChat: () => void;
   onSpeakText: (text: string) => void;
+  onSaveArtifact: (artifact: ChatArtifact) => void;
 }
 
-function ArtifactCard({ artifact }: { artifact: ChatArtifact }) {
+function ArtifactCard({
+  artifact,
+  onSave,
+}: {
+  artifact: ChatArtifact;
+  onSave: (artifact: ChatArtifact) => void;
+}) {
   const [copied, setCopied] = useState(false);
+  const [saved, setSaved] = useState(false);
 
   const handleCopy = async () => {
     try {
@@ -52,23 +61,46 @@ function ArtifactCard({ artifact }: { artifact: ChatArtifact }) {
             </div>
           )}
         </div>
-        <button
-          type="button"
-          onClick={() => void handleCopy()}
-          className="inline-flex items-center gap-1 rounded-lg border border-purple-500/40 bg-purple-950/60 px-2 py-1 text-[10px] font-medium text-purple-100 hover:bg-purple-800/50"
-        >
-          {copied ? (
-            <>
-              <Check className="h-3 w-3 text-emerald-300" />
-              <span>Copied</span>
-            </>
-          ) : (
-            <>
-              <Copy className="h-3 w-3" />
-              <span>Copy</span>
-            </>
-          )}
-        </button>
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={() => {
+              onSave(artifact);
+              setSaved(true);
+              setTimeout(() => setSaved(false), 1800);
+            }}
+            className="inline-flex items-center gap-1 rounded-lg border border-purple-500/40 bg-purple-950/60 px-2 py-1 text-[10px] font-medium text-purple-100 hover:bg-purple-800/50"
+          >
+            {saved ? (
+              <>
+                <Check className="h-3 w-3 text-emerald-300" />
+                <span>Saved</span>
+              </>
+            ) : (
+              <>
+                <BookmarkPlus className="h-3 w-3" />
+                <span>Save</span>
+              </>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleCopy()}
+            className="inline-flex items-center gap-1 rounded-lg border border-purple-500/40 bg-purple-950/60 px-2 py-1 text-[10px] font-medium text-purple-100 hover:bg-purple-800/50"
+          >
+            {copied ? (
+              <>
+                <Check className="h-3 w-3 text-emerald-300" />
+                <span>Copied</span>
+              </>
+            ) : (
+              <>
+                <Copy className="h-3 w-3" />
+                <span>Copy</span>
+              </>
+            )}
+          </button>
+        </div>
       </div>
       <pre className="max-h-64 overflow-x-auto whitespace-pre-wrap rounded-xl bg-[#070212] p-2.5 font-mono text-[11px] leading-relaxed text-purple-100">
         {artifact.body}
@@ -93,6 +125,7 @@ export function ChatView({
   onToggleMic,
   onClearChat,
   onSpeakText,
+  onSaveArtifact,
 }: ChatViewProps) {
   const [text, setText] = useState("");
   const endRef = useRef<HTMLDivElement | null>(null);
@@ -201,7 +234,11 @@ export function ChatView({
                 <p className="whitespace-pre-wrap leading-relaxed">{msg.text}</p>
 
                 {msg.artifacts?.map((art, i) => (
-                  <ArtifactCard key={i} artifact={art} />
+                  <ArtifactCard
+                    key={i}
+                    artifact={art}
+                    onSave={onSaveArtifact}
+                  />
                 ))}
               </div>
             </div>

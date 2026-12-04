@@ -129,6 +129,44 @@ test("Veronica built-in core enforces secret guards and intent precedence", asyn
     settings: { userName: "JOY", provider: "groq", webSearchEnabled: false },
   });
   assert.match(missingNotice.notice || "", /No API key found for GROQ/i);
+
+  const plan = await runVeronicaBrain({
+    message: "Plan my day",
+    history: [],
+    memory: [
+      {
+        id: "m1",
+        bucket: "reminders",
+        title: "Playtest map",
+        content: "4v4 check",
+        tags: [],
+        createdAt: "2026-12-04T00:00:00Z",
+        updatedAt: "2026-12-04T00:00:00Z",
+      },
+    ],
+    quests: [
+      {
+        id: "q1",
+        title: "Ship Veronica v2",
+        category: "coding",
+        xp: 100,
+        completed: false,
+        createdAt: "2026-12-04T00:00:00Z",
+      },
+    ],
+    settings: { userName: "JOY", provider: "core", webSearchEnabled: false },
+  });
+  assert.match(plan.reply, /Daily Battle Plan for JOY/);
+  assert.match(plan.reply, /Ship Veronica v2/);
+
+  const tsCode = await runVeronicaBrain({
+    message: "Write a TypeScript helper function",
+    history: [],
+    memory: [],
+    quests: [],
+    settings: { userName: "JOY", provider: "core", webSearchEnabled: false },
+  });
+  assert.equal(tsCode.artifacts[0]?.language, "typescript");
 });
 
 test("Veronica Gemini call passes API key via header rather than URL query", async () => {

@@ -38,6 +38,17 @@ export interface RunVeronicaOutput {
   notice?: string;
 }
 
+const STOCK_ALIASES: Record<string, string> = {
+  NVIDIA: "NVDA",
+  APPLE: "AAPL",
+  TESLA: "TSLA",
+  GOOGLE: "GOOGL",
+  MICROSOFT: "MSFT",
+  RELIANCE: "RELIANCE.NS",
+  TCS: "TCS.NS",
+  INFOSYS: "INFY.NS",
+};
+
 function resolveKeys(settings: VeronicaSettings) {
   return {
     geminiKey: (settings.geminiKey || process.env.GEMINI_KEY || process.env.GEMINI_API_KEY || "").trim(),
@@ -58,7 +69,7 @@ function resolveKeys(settings: VeronicaSettings) {
 async function fetchWikipediaSummary(query: string): Promise<ChatArtifact | null> {
   try {
     const cleaned = query
-      .replace(/^(who is|what is|what are|tell me about|explain|search|lookup)\s+/i, "")
+      .replace(/^(who is|who was|what is|what are|tell me about|define|explain|search|lookup)\s+/i, "")
       .replace(/[?!.]+$/g, "")
       .trim();
     if (!cleaned || cleaned.length > 80) return null;
@@ -95,14 +106,72 @@ async function fetchWikipediaSummary(query: string): Promise<ChatArtifact | null
   }
 }
 
+async function fetchLiveStockQuote(rawText: string): Promise<ChatArtifact | null> {
+  const lower = rawText.toLowerCase();
+  let symbol = "";
+  for (const [alias, ticker] of Object.entries(STOCK_ALIASES)) {
+    if (lower.includes(alias.toLowerCase()) || lower.includes(ticker.toLowerCase())) {
+      symbol = ticker;
+      break;
+    }
+  }
+  if (!symbol) {
+    const token = rawText.match(/\b([A-Z]{2,6}(?:\.[A-Z]{2})?)\b/)?.[1];
+    if (token && !["BGMI", "WOW", "HTML", "CSS", "JSON", "API", "AI"].includes(token)) {
+      symbol = token;
+    }
+  }
+  if (!symbol) return null;
+
+  try {
+    const res = await fetch(
+      `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=5d`,
+      {
+        headers: { "User-Agent": "Mozilla/5.0 (compatible; VeronicaOS/2.0)" },
+        signal: AbortSignal.timeout(5000),
+      }
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      chart?: {
+        result?: Array<{
+          meta?: {
+            symbol?: string;
+            shortName?: string;
+            currency?: string;
+            regularMarketPrice?: number;
+            chartPreviousClose?: number;
+          };
+        }>;
+      };
+    };
+    const meta = data.chart?.result?.[0]?.meta;
+    if (!meta || typeof meta.regularMarketPrice !== "number") return null;
+    const price = meta.regularMarketPrice;
+    const prev = meta.chartPreviousClose ?? price;
+    const pct = prev > 0 ? ((price - prev) / prev) * 100 : 0;
+    return {
+      kind: "stock",
+      title: `${meta.shortName || symbol} (${meta.symbol || symbol})`,
+      subtitle: "Live Market Snapshot (Informational Only)",
+      body: `Price: ${price.toFixed(2)} ${meta.currency || "USD"} (${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%)\nNote: Informational only — not financial advice.`,
+    };
+  } catch {
+    return null;
+  }
+}
+
 function detectIntentAndTools(
   message: string,
+  memory: MemoryItem[],
+  quests: QuestItem[],
+  userName: string,
   skillHint?: string
 ): {
   skillBadge?: string;
   artifacts: ChatArtifact[];
   mutations: VeronicaStateMutations;
-  memoryResponse?: string;
+  directCoreReply?: string;
 } {
   const stripped = message
     .trim()
@@ -112,7 +181,7 @@ function detectIntentAndTools(
   const artifacts: ChatArtifact[] = [];
   const mutations: VeronicaStateMutations = {};
   let skillBadge = skillHint;
-  let memoryResponse: string | undefined;
+  let directCoreReply: string | undefined;
 
   const rememberMatch = stripped.match(
     /^(?:remember(?:\s+that)?|save\s+note|note\s+this|yaad\s+rakhna)[:\s]+(.+)/i
@@ -131,7 +200,7 @@ function detectIntentAndTools(
     const val = memCandidate.trim();
     const secretCheck = containsSensitiveSecret(val);
     if (secretCheck.sensitive) {
-      memoryResponse = secretCheck.reason;
+      directCoreReply = secretCheck.reason;
     } else if (rememberMatch) {
       mutations.memoryAdds = [
         { bucket: "notes", title: val.slice(0, 48), content: val, tags: ["memory"] },
@@ -139,7 +208,7 @@ function detectIntentAndTools(
       mutations.logAdds = [
         { category: "tasks", title: "Saved Personal Note", detail: val.slice(0, 80) },
       ];
-      memoryResponse = `Saved to your Memory Vault under Personal Notes: "${val}"`;
+      directCoreReply = `Saved to your Memory Vault under Personal Notes: "${val}"`;
     } else if (ideaMatch) {
       mutations.memoryAdds = [
         { bucket: "ideas", title: val.slice(0, 48), content: val, tags: ["idea"] },
@@ -147,13 +216,13 @@ function detectIntentAndTools(
       mutations.logAdds = [
         { category: "tasks", title: "Logged Idea & Plan", detail: val.slice(0, 80) },
       ];
-      memoryResponse = `Stored in Ideas & Plans: "${val}"`;
+      directCoreReply = `Stored in Ideas & Plans: "${val}"`;
     } else if (questMatch) {
       mutations.questAdds = [{ title: val.slice(0, 140), category: "daily", xp: 50 }];
       mutations.logAdds = [
         { category: "tasks", title: `Created Quest: ${val.slice(0, 40)}`, detail: "+50 XP" },
       ];
-      memoryResponse = `Quest added (+50 XP): "${val}"`;
+      directCoreReply = `Quest added (+50 XP): "${val}"`;
     } else if (remindMatch) {
       mutations.memoryAdds = [
         { bucket: "reminders", title: val.slice(0, 48), content: val, tags: ["reminder"] },
@@ -161,7 +230,7 @@ function detectIntentAndTools(
       mutations.logAdds = [
         { category: "tasks", title: "Added Reminder", detail: val.slice(0, 80) },
       ];
-      memoryResponse = `Reminder saved in Memory Vault: "${val}"`;
+      directCoreReply = `Reminder saved in Memory Vault: "${val}"`;
     }
   }
 
@@ -183,7 +252,7 @@ function detectIntentAndTools(
   // Respect explicit skillHint first, then coding/study/creation before generic bgmi keyword
   const isCodingIntent =
     skillHint === "coding" ||
-    /\b(html|css|python|javascript|typescript|code|script|bot|function|debug)\b/i.test(lower);
+    /\b(html|css|python|javascript|typescript|react|code|script|bot|function|debug)\b/i.test(lower);
   const isWowIntent =
     skillHint === "wow" ||
     /\b(wow map|wow mode|tdm map|parkour map|1v1 arena)\b/i.test(lower) ||
@@ -213,7 +282,9 @@ function detectIntentAndTools(
       ? "html"
       : /\bbot|discord|telegram\b/i.test(lower)
         ? "bot"
-        : "python";
+        : /\bjavascript|typescript|react\b/i.test(lower)
+          ? "typescript"
+          : "python";
     artifacts.push(buildCodingSnippet(stripped, lang));
   } else if (isStudyIntent) {
     skillBadge = "Study & Learning";
@@ -232,7 +303,45 @@ function detectIntentAndTools(
     ];
   }
 
-  return { skillBadge, artifacts, mutations, memoryResponse };
+  // Natural Built-in Conversational / Vault / Date / Plan handlers
+  if (!directCoreReply && artifacts.length === 0) {
+    if (/^(hi|hello|hey|yo|sup|good morning|good evening|good afternoon)\b/i.test(lower)) {
+      const openQ = quests.filter((q) => !q.completed).length;
+      directCoreReply = `Hey ${userName}! ♡ I'm online and ready — you currently have ${openQ} active quest${openQ === 1 ? "" : "s"} and ${memory.length} items in your Memory Vault. What are we creating or tackling next?`;
+    } else if (/\b(how are you|who are you|what are you)\b/i.test(lower)) {
+      directCoreReply = `I'm Veronica, your personal royal-violet AI assistant! ✨ Feeling energized and ready to help you with BGMI WOW maps, coding, study sessions, memory notes, and daily quests.`;
+    } else if (/\b(thank you|thanks|thx)\b/i.test(lower)) {
+      directCoreReply = `Always here for you, ${userName}! ♡ Just tap the mic or message me whenever you need anything.`;
+    } else if (/\b(what time|current time|today's date|what date|what day)\b/i.test(lower)) {
+      const now = new Date();
+      directCoreReply = `Right now it is ${now.toLocaleString([], { weekday: "long", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}.`;
+    } else if (/\b(what do you remember|show memory|my notes|my reminders|my ideas)\b/i.test(lower)) {
+      const lines = memory.slice(0, 6).map((m) => `• [${m.bucket}] ${m.title}: ${m.content}`);
+      directCoreReply = lines.length
+        ? `Here's what I remember in your Memory Vault, ${userName}:\n${lines.join("\n")}`
+        : `Your Memory Vault is empty right now, ${userName}. Say "Remember ..." to save a note!`;
+    } else if (/\b(my quests|show quests|what are my tasks|my missions)\b/i.test(lower)) {
+      const active = quests.filter((q) => !q.completed);
+      directCoreReply = active.length
+        ? `Active Quests for ${userName}:\n${active.map((q) => `• ${q.title} (+${q.xp} XP)`).join("\n")}`
+        : `All your quests are complete, ${userName}! Say "Add quest: ..." to create a new mission.`;
+    } else if (/\b(plan my day|daily plan|briefing|what should i do)\b/i.test(lower)) {
+      const active = quests.filter((q) => !q.completed).slice(0, 3);
+      const reminders = memory.filter((m) => m.bucket === "reminders" && !m.completed).slice(0, 3);
+      directCoreReply = [
+        `Daily Battle Plan for ${userName} ✨:`,
+        active.length
+          ? `1. Priority Quests: ${active.map((q) => q.title).join(", ")}`
+          : "1. Quests: Clear! Add one big creative or study goal.",
+        reminders.length
+          ? `2. Reminders: ${reminders.map((r) => `${r.title}${r.dueAt ? ` (${r.dueAt})` : ""}`).join(", ")}`
+          : "2. Reminders: None pending right now.",
+        "3. Focus Tip: Knock out one 25-minute sprint, then log your progress in Quests!",
+      ].join("\n");
+    }
+  }
+
+  return { skillBadge, artifacts, mutations, directCoreReply };
 }
 
 function buildSystemPrompt(
@@ -278,7 +387,6 @@ async function callGemini(
     { role: "user", parts: [{ text: message }] },
   ];
 
-  // Pass API key via x-goog-api-key header (never in URL query string)
   const res = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
       model
@@ -364,12 +472,31 @@ export async function runVeronicaBrain(
   const cleanSettings = sanitizeSettings(input.settings);
   const userName = cleanSettings.userName || "JOY";
   const keys = resolveKeys(cleanSettings);
-  const { skillBadge, artifacts, mutations, memoryResponse } =
-    detectIntentAndTools(input.message, input.skillHint);
+  const { skillBadge, artifacts, mutations, directCoreReply } =
+    detectIntentAndTools(
+      input.message,
+      input.memory,
+      input.quests,
+      userName,
+      input.skillHint
+    );
 
+  // Live stock quote lookup when asking about stocks
   if (
     cleanSettings.webSearchEnabled &&
-    /^(who is|what is|what are|tell me about)\s+/i.test(input.message.trim()) &&
+    /\b(stock|share|price|quote|nvda|aapl|tsla|reliance|tcs)\b/i.test(input.message) &&
+    artifacts.length === 0
+  ) {
+    const stock = await fetchLiveStockQuote(input.message);
+    if (stock) artifacts.push(stock);
+  }
+
+  // Live Wikipedia lookup for factual questions
+  if (
+    cleanSettings.webSearchEnabled &&
+    /^(who is|who was|what is|what are|tell me about|define|explain)\s+/i.test(
+      input.message.trim()
+    ) &&
     artifacts.length === 0
   ) {
     const wiki = await fetchWikipediaSummary(input.message);
@@ -458,7 +585,7 @@ export async function runVeronicaBrain(
           systemPrompt,
           input.history,
           input.message,
-          { "HTTP-Referer": "https://veronica-os.vercel.app", "X-Title": "Veronica OS" }
+          { "HTTP-Referer": "https://veronica-os-v2.vercel.app", "X-Title": "Veronica OS" }
         );
         return {
           reply,
@@ -474,11 +601,11 @@ export async function runVeronicaBrain(
     }
   }
 
-  if (memoryResponse) {
+  if (directCoreReply) {
     return {
-      reply: memoryResponse,
+      reply: directCoreReply,
       providerUsed: "Veronica Core (Built-in)",
-      skillBadge: "Memory Vault",
+      skillBadge,
       artifacts,
       stateMutations: mutations,
       notice,
@@ -489,9 +616,9 @@ export async function runVeronicaBrain(
     const first = artifacts[0];
     const summaryReply =
       first.kind === "wow_map"
-        ? `I designed a complete BGMI WOW map blueprint for you, ${userName}! Check the interactive card below — copy the rules straight into WOW Mode or ask me to tweak weapons or layout.`
+        ? `I designed a complete BGMI WOW map blueprint for you, ${userName}! Check the interactive card below — tap Save to Vault or Copy straight into WOW Mode.`
         : first.kind === "code"
-          ? `Here's a clean ${first.language || "code"} starter for you, ${userName}! Tap Copy below, or add a Gemini/OpenAI/Groq key in Royal Settings for custom multi-file generation.`
+          ? `Here's a clean ${first.language || "code"} starter for you, ${userName}! Tap Copy or Save to Vault below.`
           : first.kind === "study_quiz"
             ? `I built a structured Study Pack & 3-question active-recall quiz on that topic, ${userName}. Reply with your answers here!`
             : first.kind === "image_prompt"
@@ -510,7 +637,7 @@ export async function runVeronicaBrain(
 
   const openQuests = input.quests.filter((q) => !q.completed).length;
   return {
-    reply: `I'm here, ${userName}! ✨ My Built-in Core is active (${input.memory.length} Memory items & ${openQuests} active quests). Ask me to design a BGMI WOW map, write HTML/Python/Bot code, build a study quiz, solve math, look up Wikipedia facts, or save notes ("Remember ...").`,
+    reply: `I'm here, ${userName}! ✨ My Built-in Core is active (${input.memory.length} Memory items & ${openQuests} active quests). Try asking me: "Plan my day", "Create a BGMI WOW map idea", "Write a Python bot", "Check NVDA stock", "Explain black holes", or "Remember ...". Add a free Gemini/Groq key in Royal Settings for full conversational AI!`,
     providerUsed: "Veronica Core (Built-in)",
     skillBadge,
     artifacts,

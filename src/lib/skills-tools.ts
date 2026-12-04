@@ -11,7 +11,9 @@ export function buildWowMapBlueprint(input: WowMapBlueprintInput): ChatArtifact 
   const theme = (input.theme || "Floating Amethyst Sky Temple").trim();
   const mode = (input.mode || "4v4 Tactical Arena / TDM").trim();
   const players = (input.players || "8 Players (4v4)").trim();
-  const twist = (input.twist || "Low-gravity jump pads + mid-map crystal power crate").trim();
+  const twist = (
+    input.twist || "Low-gravity jump pads + mid-map crystal power crate"
+  ).trim();
 
   const body = [
     `MAP NAME: Crystal Nexus — ${theme}`,
@@ -48,16 +50,16 @@ export function buildWowMapBlueprint(input: WowMapBlueprintInput): ChatArtifact 
 
 export function buildCodingSnippet(
   topic: string,
-  language: "html" | "python" | "bot" | "typescript" = "python"
+  language: "html" | "python" | "bot" | "javascript" | "typescript" = "python"
 ): ChatArtifact {
   const cleanTopic = topic.trim() || "Task Automation Helper";
   if (language === "html") {
     return {
       kind: "code",
-      title: `HTML/CSS Glass Card — ${cleanTopic}`,
+      title: `HTML/CSS Glass Card — ${cleanTopic.slice(0, 40)}`,
       language: "html",
       body: `<div class="veronica-card">
-  <h3>${cleanTopic}</h3>
+  <h3>${cleanTopic.slice(0, 60)}</h3>
   <p>Royal amethyst glassmorphism component ready for drop-in use.</p>
 </div>
 
@@ -74,16 +76,32 @@ export function buildCodingSnippet(
     };
   }
 
+  if (language === "javascript" || language === "typescript") {
+    return {
+      kind: "code",
+      title: `TypeScript/JS Helper — ${cleanTopic.slice(0, 40)}`,
+      language: "typescript",
+      body: `export async function runTask(input: string): Promise<{ ok: boolean; output: string }> {
+  const trimmed = input.trim();
+  if (!trimmed) {
+    return { ok: false, output: "Input cannot be empty." };
+  }
+  return {
+    ok: true,
+    output: \`Processed: \${trimmed}\`,
+  };
+}`,
+    };
+  }
+
   if (language === "bot") {
     return {
       kind: "code",
-      title: `Python Bot Starter — ${cleanTopic}`,
+      title: `Python Bot Starter — ${cleanTopic.slice(0, 40)}`,
       language: "python",
       body: `import asyncio
-import os
 from datetime import datetime
 
-# Clean async command router starter for ${cleanTopic}
 COMMANDS = {
     "/ping": lambda: f"Veronica Bot online @ {datetime.now().strftime('%H:%M:%S')}",
     "/help": lambda: "Commands: /ping, /status, /quest <title>",
@@ -104,7 +122,7 @@ if __name__ == "__main__":
 
   return {
     kind: "code",
-    title: `Python Solution — ${cleanTopic}`,
+    title: `Python Solution — ${cleanTopic.slice(0, 40)}`,
     language: "python",
     body: `from dataclasses import dataclass
 from typing import List
@@ -134,7 +152,7 @@ export function buildStudyGuide(topic: string): ChatArtifact {
   const subject = topic.trim() || "Core Concept";
   return {
     kind: "study_quiz",
-    title: `Study Pack: ${subject}`,
+    title: `Study Pack: ${subject.slice(0, 48)}`,
     subtitle: "Summary + Active Recall Quiz",
     body: [
       `CORE IDEA (${subject})`,
@@ -147,13 +165,15 @@ export function buildStudyGuide(topic: string): ChatArtifact {
       `Q2: Walk through one small example of ${subject} step-by-step from start to finish.`,
       `Q3: What happens if a boundary condition or assumption in ${subject} fails?`,
       "",
-      "TIP: Reply with your Q1–Q3 answers in AI Chat and Veronica will grade and refine them!",
+      "TIP: Reply with your Q1–Q3 answers in AI Chat and Veronica will check them!",
     ].join("\n"),
   };
 }
 
 export function buildImagePrompt(idea: string): ChatArtifact {
-  const theme = idea.trim() || "Royal violet anime AI guardian in a moonlit crystal citadel";
+  const theme =
+    idea.trim() ||
+    "Royal violet anime AI guardian in a moonlit crystal citadel";
   return {
     kind: "image_prompt",
     title: `AI Creation Prompt — ${theme.slice(0, 42)}`,
@@ -171,8 +191,12 @@ export function buildImagePrompt(idea: string): ChatArtifact {
   };
 }
 
-export function computeBgmiSensitivity(deviceTier: "low" | "mid" | "flagship", gyro: boolean) {
-  const baseCamera = deviceTier === "flagship" ? 115 : deviceTier === "mid" ? 105 : 95;
+export function computeBgmiSensitivity(
+  deviceTier: "low" | "mid" | "flagship",
+  gyro: boolean
+) {
+  const baseCamera =
+    deviceTier === "flagship" ? 115 : deviceTier === "mid" ? 105 : 95;
   return {
     tppNoScope: baseCamera,
     redDot: Math.round(baseCamera * 0.48),

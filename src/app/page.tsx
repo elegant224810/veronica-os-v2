@@ -498,6 +498,29 @@ export default function VeronicaApp() {
               showToast("Chat reset cleanly");
             }}
             onSpeakText={(txt) => void speakText(txt)}
+            onSaveArtifact={(artifact) => {
+              const now = new Date().toISOString();
+              const bucket: MemoryBucket =
+                artifact.kind === "code"
+                  ? "files"
+                  : artifact.kind === "wow_map" || artifact.kind === "image_prompt"
+                    ? "ideas"
+                    : "notes";
+              setMemory((prev) => [
+                {
+                  id: crypto.randomUUID(),
+                  bucket,
+                  title: artifact.title,
+                  content: artifact.body,
+                  tags: [artifact.kind],
+                  createdAt: now,
+                  updatedAt: now,
+                },
+                ...prev,
+              ]);
+              appendLog("tasks", `Saved ${artifact.title}`, `Stored in ${bucket}`);
+              showToast(`Saved to Memory Vault (${bucket})`);
+            }}
           />
         )}
 

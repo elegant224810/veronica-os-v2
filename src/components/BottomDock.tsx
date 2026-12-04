@@ -38,7 +38,7 @@ export function BottomDock({
       <button
         type="button"
         onClick={() => onNavigate(view)}
-        className={`flex flex-1 flex-col items-center justify-center gap-0.5 py-1.5 text-[10px] font-medium transition ${
+        className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 py-1.5 text-[9.5px] font-medium tracking-tight transition ${
           active
             ? "text-white drop-shadow-[0_0_8px_rgba(192,132,252,0.85)]"
             : "text-purple-200/70 hover:text-white"
@@ -74,16 +74,16 @@ export function BottomDock({
       />
 
       {/* Center Luminous Diamond Crystal Orb */}
-      <div className="relative -mt-5 flex shrink-0 items-center justify-center px-1">
+      <div className="relative -mt-4 flex shrink-0 items-center justify-center px-1">
         <button
           type="button"
           onClick={onCenterCrystalTap}
           aria-label="Veronica Quick Voice / Skills"
-          className={`flex h-14 w-14 rotate-45 items-center justify-center rounded-2xl border-2 border-fuchsia-300/80 bg-gradient-to-br from-fuchsia-500 via-purple-600 to-cyan-500 shadow-[0_0_28px_rgba(217,70,239,0.7)] transition hover:scale-105 ${
+          className={`flex h-12 w-12 rotate-45 items-center justify-center rounded-2xl border-2 border-fuchsia-300/80 bg-gradient-to-br from-fuchsia-500 via-purple-600 to-cyan-500 shadow-[0_0_28px_rgba(217,70,239,0.7)] transition hover:scale-105 ${
             listening ? "animate-pulse ring-4 ring-cyan-300/50" : ""
           }`}
         >
-          <Sparkles className="h-6 w-6 -rotate-45 text-white" />
+          <Sparkles className="h-5 w-5 -rotate-45 text-white" />
         </button>
       </div>
 

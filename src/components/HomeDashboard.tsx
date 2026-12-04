@@ -139,12 +139,12 @@ export function HomeDashboard({
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090414] via-transparent to-[#090414]/35" />
 
           {/* Floating Speech Bubble */}
-          <div className="animate-float-soft absolute left-3 top-4 max-w-[185px] rounded-2xl border border-purple-300/50 bg-[#1a0b38]/85 px-3.5 py-2.5 text-xs shadow-[0_0_24px_rgba(168,85,247,0.45)] backdrop-blur-md">
+          <div className="animate-float-soft absolute left-3 top-3 max-w-[152px] rounded-2xl rounded-br-sm border border-purple-300/55 bg-[#1a0b38]/88 px-3 py-2 text-xs shadow-[0_0_24px_rgba(168,85,247,0.45)] backdrop-blur-md sm:max-w-[185px] sm:px-3.5 sm:py-2.5">
             <p className="font-medium leading-snug text-purple-50">
               Welcome back, <span className="font-bold text-white">{userName}</span> ♡
             </p>
             <p className="mt-0.5 text-[11px] text-purple-200">
-              How can I assist you today?
+              {listening ? "Listening..." : "How can I assist you today?"}
             </p>
           </div>
         </div>

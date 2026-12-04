@@ -52,6 +52,48 @@ export function SettingsView({
     error?: boolean;
   } | null>(null);
   const [includeSecretsInBackup, setIncludeSecretsInBackup] = useState(false);
+  const [testState, setTestState] = useState<{
+    busy: boolean;
+    message?: string;
+    error?: boolean;
+  }>({ busy: false });
+
+  const handleTestBrain = async () => {
+    setTestState({ busy: true });
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: "Say hi in one short sentence.",
+          history: [],
+          memory: [],
+          quests: [],
+          settings,
+        }),
+      });
+      const data = (await res.json()) as {
+        providerUsed?: string;
+        reply?: string;
+        notice?: string;
+        error?: string;
+      };
+      if (!res.ok) throw new Error(data.error || "Test failed");
+      setTestState({
+        busy: false,
+        message: data.notice
+          ? `${data.providerUsed}: ${data.notice}`
+          : `Connected cleanly via ${data.providerUsed}`,
+        error: Boolean(data.notice),
+      });
+    } catch (err) {
+      setTestState({
+        busy: false,
+        message: err instanceof Error ? err.message : "Test failed",
+        error: true,
+      });
+    }
+  };
 
   const rows: Array<{
     id: Exclude<SettingsSection, null>;
@@ -261,6 +303,29 @@ export function SettingsView({
                   className="w-full rounded-xl border border-purple-500/40 bg-[#0b041c] px-3 py-2 text-white"
                 />
               </label>
+
+              <div className="flex items-center justify-between gap-2 border-t border-purple-500/30 pt-3">
+                <span className="text-[11px] text-purple-300/80">
+                  Keys auto-save locally on your device
+                </span>
+                <button
+                  type="button"
+                  disabled={testState.busy}
+                  onClick={() => void handleTestBrain()}
+                  className="rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 px-3 py-2 font-bold text-white disabled:opacity-50"
+                >
+                  {testState.busy ? "Testing..." : "Test Brain"}
+                </button>
+              </div>
+              {testState.message && (
+                <p
+                  className={`rounded-xl bg-[#070212] p-2.5 text-[11px] ${
+                    testState.error ? "text-amber-300" : "text-emerald-300"
+                  }`}
+                >
+                  {testState.message}
+                </p>
+              )}
             </div>
           )}
 
