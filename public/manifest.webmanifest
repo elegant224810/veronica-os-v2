@@ -1,0 +1,18 @@
+{
+  "name": "Veronica — Personal AI Assistant",
+  "short_name": "Veronica",
+  "description": "Royal violet cosmic AI companion with multi-model brain, Memory Vault, Skills, Tool Nexus, Quests & Voice.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#090414",
+  "theme_color": "#090414",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

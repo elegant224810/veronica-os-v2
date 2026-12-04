@@ -1,0 +1,15 @@
+/node_modules
+/.pnp
+.pnp.*
+/.next/
+/out/
+/build
+.DS_Store
+*.pem
+.env
+.env*.local
+/.veronica-data/
+/.test-dist/
+*.tsbuildinfo
+next-env.d.ts
+.vercel
